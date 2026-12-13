@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Notes Summarizer</title>
+<meta name="claude:search" content="A study tool where you paste long notes and get a short summary, key points and revision questions with hidden answers. Highlighter-style layout for students revising for exams.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef1f7;--sheet:#fff;--ink:#17213d;--soft:#566080;--line:#c9d0e2;--mark:#ffe45c;--blue:#2945c7;--on:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10152a;--sheet:#19203a;--ink:#e8ecf8;--soft:#a3acc9;--line:#333d60;--mark:#6b5c00;--blue:#93a7ff;--on:#10152a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10152a;--sheet:#19203a;--ink:#e8ecf8;--soft:#a3acc9;--line:#333d60;--mark:#6b5c00;--blue:#93a7ff;--on:#10152a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Source Serif 4",Georgia,serif}
+main{max-width:1040px;margin:auto;padding:28px 18px}
+h1,h2,button{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1.05;margin:0 0 6px;font-weight:800}
+h1 span{background:linear-gradient(transparent 58%,var(--mark) 58%)}
+p{margin:0 0 12px;color:var(--soft)}
+.grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));margin-top:20px;align-items:start}
+section{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:18px}
+textarea{width:100%;min-height:340px;resize:vertical;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:inherit;padding:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.row small{margin-left:auto;color:var(--soft)}
+button{font-size:15px;font-weight:500;border-radius:6px;padding:9px 16px;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
+button.go{background:var(--blue);border-color:var(--blue);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h2{font-size:1.15rem;margin:18px 0 8px}h2:first-child{margin-top:0}
+ul,ol{margin:0;padding-left:22px}li{margin-bottom:8px}
+li b{background:var(--mark);font-weight:600;padding:0 3px}
+summary{cursor:pointer}details div{color:var(--blue)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>AI Notes <span>Summarizer</span></h1>
+<p>Paste your notes. Get the gist, the points to remember and questions to test yourself.</p>
+<div class="grid">
+<section>
+<textarea id="notes" aria-label="Your notes" maxlength="30000" placeholder="Paste your lecture notes or chapter text here"></textarea>
+<div class="row">
+<button class="go" id="run">Summarize notes</button>
+<button id="example">Try an example</button>
+<button id="clear">Clear</button>
+<small id="count">0 words</small>
+</div>
+<p id="status" role="status" style="margin:10px 0 0"></p>
+</section>
+<section aria-live="polite">
+<p id="empty">Your summary, key points and revision questions will appear here.</p>
+<div id="out" hidden>
+<h2>Summary</h2><p id="sum" style="color:var(--ink)"></p>
+<h2>Key points</h2><ul id="points"></ul>
+<h2>Revision questions</h2><p>Answer in your head, then open to check.</p><ol id="qs"></ol>
+<div class="row"><button id="copy">Copy all</button></div>
+</div>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let result=null;
+const count=()=>{const t=$("notes").value.trim();$("count").textContent=(t?t.split(/\s+/).length:0)+" words"};
+$("notes").oninput=count;
+$("example").onclick=()=>{$("notes").value="Photosynthesis is the process by which green plants make food from light energy. It takes place in chloroplasts, which contain the pigment chlorophyll. The light-dependent reactions occur in the thylakoid membranes, where water is split, releasing oxygen and producing ATP and NADPH. The Calvin cycle occurs in the stroma and uses ATP and NADPH to fix carbon dioxide into sugar, with the help of the enzyme RuBisCO. The rate of photosynthesis depends on light intensity, carbon dioxide concentration and temperature.";count()};
+$("clear").onclick=()=>{$("notes").value="";count();$("out").hidden=true;$("empty").hidden=false;$("status").textContent="";result=null};
+function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text;parent.appendChild(e);return e}
+function show(r){
+  $("sum").textContent=r.summary;
+  $("points").replaceChildren();$("qs").replaceChildren();
+  r.points.forEach(p=>{const li=add($("points"),"li","");add(li,"b",p.term);li.append(" "+p.detail)});
+  r.questions.forEach(q=>{const d=add(add($("qs"),"li",""),"details","");add(d,"summary",q.q);add(d,"div",q.a)});
+  $("empty").hidden=true;$("out").hidden=false;
+}
+$("run").onclick=async()=>{
+  const notes=$("notes").value.trim(),st=$("status");
+  if(notes.split(/\s+/).length<20){st.textContent="Add at least 20 words of notes to summarize.";return}
+  $("run").disabled=true;st.textContent="Reading your notes…";
+  try{
+    const res=await fetch("/api/summarize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({notes})});
+    const r=await res.json();
+    if(!res.ok)throw new Error(r.error);
+    if(!r||!r.summary||!Array.isArray(r.points)||!Array.isArray(r.questions))throw new Error("shape");
+    result=r;show(r);st.textContent="Done.";
+  }catch(e){
+    st.textContent="No summary: "+e.message;
+  }finally{$("run").disabled=false}
+};
+$("copy").onclick=async()=>{
+  if(!result)return;
+  const t="Summary\n"+result.summary+"\n\nKey points\n"+result.points.map(p=>"- "+p.term+": "+p.detail).join("\n")+"\n\nRevision questions\n"+result.questions.map((q,i)=>(i+1)+". "+q.q+"\n   "+q.a).join("\n");
+  try{await navigator.clipboard.writeText(t);$("status").textContent="Copied."}catch{$("status").textContent="Copying is blocked here. Select the text and copy it manually."}
+};
+</script>
+</body>
+</html>
