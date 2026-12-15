@@ -90,7 +90,7 @@ npm start
 
 Visit the following link in your browser:
 
-[http://localhost:3000/?utm_source=chatgpt.com](http://localhost:3000/?utm_source=chatgpt.com)
+[http://localhost:3000/?utm_source=chatgpt.com](http://localhost:3000)
 
 **Note:** The application must be running on your local computer for this link to work. It is not a publicly accessible deployment link.
 
